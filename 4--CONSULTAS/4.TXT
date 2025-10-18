@@ -1,0 +1,42 @@
+
+#####PASO 4: CONSULTAS REQUERIDAS PARA DEMOSTRACIÓN#####
+
+
+## 1. Autenticación básica : verificar usuario y contraseña
+SELECT * FROM usuarios WHERE nombre_usuario = 'sreyes_enc' AND contraseña = '123';
+
+## 2. Mostrar todos los permisos del rol “Encargado de sucursal”
+SELECT p.nombre_permiso
+FROM permisos p
+JOIN roles_permisos rp ON p.id_permiso = rp.id_permiso
+JOIN roles r ON rp.id_rol = r.id_rol
+WHERE r.nombre_rol = 'Encargado de sucursal';
+
+## 3. Mostrar qué roles tiene un usuario específico (Saul Reyes)
+SELECT r.nombre_rol
+FROM roles r
+JOIN usuarios_roles ur ON r.id_rol = ur.id_rol
+JOIN usuarios u ON ur.id_usuario = u.id_usuario
+WHERE u.nombre_completo = 'Saul Reyes';
+
+## 4. Mostrar todas las sucursales y los encargados asignados
+SELECT s.nombre_sucursal, s.direccion, u.nombre_completo AS encargado_asignado
+FROM sucursales s
+LEFT JOIN usuarios u ON s.id_sucursal = u.id_sucursal_asignada
+JOIN usuarios_roles ur ON u.id_usuario = ur.id_usuario
+JOIN roles r ON ur.id_rol = r.id_rol AND r.nombre_rol = 'Encargado de sucursal';
+
+## 5. Mostrar todas las ventas realizadas en una sucursal específica ('Sucursal Centro')
+SELECT v.id_venta, v.fecha_venta, c.nombre_cliente, u_cajero.nombre_completo AS cajero, v.total
+FROM ventas v
+JOIN clientes c ON v.id_cliente = c.id_cliente
+JOIN usuarios u_cajero ON v.id_cajero = u_cajero.id_usuario
+WHERE v.id_sucursal = (SELECT id_sucursal FROM sucursales WHERE nombre_sucursal = 'Sucursal Centro');
+
+## 6. Mostrar las compras realizadas por un cliente ('Seyla Coimbra')
+SELECT v.fecha_venta, p.nombre_producto, dv.cantidad, dv.precio_unitario, (dv.cantidad * dv.precio_unitario) AS subtotal
+FROM ventas v
+JOIN detalle_ventas dv ON v.id_venta = dv.id_venta
+JOIN productos p ON dv.id_producto = p.id_producto
+JOIN clientes c ON v.id_cliente = c.id_cliente
+WHERE c.nombre_cliente = 'Seyla Coimbra';

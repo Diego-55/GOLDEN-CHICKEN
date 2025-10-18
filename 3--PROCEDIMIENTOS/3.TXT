@@ -1,0 +1,53 @@
+#####PASO 3: TAREAS ADICIONALES (Procedimientos, Triggers, Vistas)#####
+
+
+## 1. Procedimiento Almacenado para registrar nuevos usuarios
+CREATE OR REPLACE PROCEDURE registrar_usuario(
+    p_nombre_usuario VARCHAR, p_contraseña VARCHAR, p_nombre_completo VARCHAR,
+    p_nombre_rol VARCHAR, p_id_sucursal INT DEFAULT NULL
+) LANGUAGE plpgsql AS $$
+DECLARE
+    v_id_usuario INT;
+    v_id_rol INT;
+BEGIN
+    INSERT INTO usuarios (nombre_usuario, contraseña, nombre_completo, id_sucursal_asignada)
+    VALUES (p_nombre_usuario, p_contraseña, p_nombre_completo, p_id_sucursal)
+    RETURNING id_usuario INTO v_id_usuario;
+
+    SELECT id_rol INTO v_id_rol FROM roles WHERE nombre_rol = p_nombre_rol;
+
+    IF FOUND THEN
+        INSERT INTO usuarios_roles (id_usuario, id_rol) VALUES (v_id_usuario, v_id_rol);
+    ELSE
+        RAISE EXCEPTION 'El rol especificado (%) no existe', p_nombre_rol;
+    END IF;
+END;
+$$;
+
+## 2. Trigger para validar ventas
+CREATE OR REPLACE FUNCTION validar_detalle_venta()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.cantidad < 1 THEN RAISE EXCEPTION 'La cantidad del producto no puede ser menor a 1.'; END IF;
+    IF NEW.precio_unitario < 0 THEN RAISE EXCEPTION 'El precio del producto no puede ser negativo.'; END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tr_validar_detalle_venta
+BEFORE INSERT OR UPDATE ON detalle_ventas
+FOR EACH ROW EXECUTE FUNCTION validar_detalle_venta();
+
+$$ LANGUAGE plpgsql; 3. Vista para resumen de ventas
+CREATE OR REPLACE VIEW vista_resumen_ventas AS
+SELECT
+    s.nombre_sucursal,
+    p.nombre_producto,
+    SUM(dv.cantidad) AS total_unidades_vendidas,
+    SUM(dv.cantidad * dv.precio_unitario) AS ingresos_totales
+FROM detalle_ventas dv
+JOIN ventas v ON dv.id_venta = v.id_venta
+JOIN productos p ON dv.id_producto = p.id_producto
+JOIN sucursales s ON v.id_sucursal = s.id_sucursal
+GROUP BY s.nombre_sucursal, p.nombre_producto
+ORDER BY s.nombre_sucursal, ingresos_totales DESC;
